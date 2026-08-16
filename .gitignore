@@ -1,0 +1,30 @@
+# DecisionOS v2 — Git Ignore
+
+# Secret keys — NEVER commit these
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+venv/
+.venv/
+*.egg-info/
+
+# Data files (too large for GitHub)
+data/train.csv
+data/test.csv
+data/archive.zip
+data/*.zip
+
+# Output folders (generated files)
+eda_outputs/
+ml_outputs/
+agent_outputs/
+
+# VS Code
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
