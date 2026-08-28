@@ -102,29 +102,33 @@ html,body,[data-testid="stAppViewContainer"],[data-testid="stApp"],.main,.main>d
 [data-testid="stSidebar"]{
     border-right:1px solid rgba(196,164,100,0.25)!important;
     box-shadow:4px 0 32px rgba(0,0,0,.6)!important;
+    display:block !important;
+    visibility:visible !important;
+    transform:none !important;
+    min-width:280px !important;
+    width:300px !important;
+    max-width:320px !important;
+    flex-shrink:0 !important;
 }
 [data-testid="stSidebar"] p,[data-testid="stSidebar"] span,
 [data-testid="stSidebar"] div,[data-testid="stSidebar"] label{color:#C8D4E8!important;font-family:var(--fb)!important;}
-[data-testid="collapsedControl"]{
-    display:flex !important;
+[data-testid="collapsedControl"],
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="stSidebarCollapseButton"],
+[data-testid="stSidebar"] button,
+section[data-testid="stSidebar"] button{
+    display:none !important;
+    visibility:hidden !important;
+    pointer-events:none !important;
+}
+[data-testid="stSidebar"][aria-expanded="false"],
+section[data-testid="stSidebar"]{
+    display:block !important;
     visibility:visible !important;
-    z-index:9999 !important;
-    cursor:pointer !important;
+    transform:none !important;
+    margin-left:0 !important;
 }
-[data-testid="collapsedControl"]:hover{
-    width:36px !important;
-    background:rgba(196,164,100,0.15) !important;
-    border-color:rgba(196,164,100,0.6) !important;
-    box-shadow:4px 0 20px rgba(196,164,100,.2) !important;
-}
-[data-testid="collapsedControl"] svg{
-    color:#C4A464 !important;
-    fill:#C4A464 !important;
-    width:14px !important;
-    height:14px !important;
-    transition:transform .25s ease !important;
-}
-[data-testid="collapsedControl"]:hover svg{ transform:translateX(2px) !important; }
+[data-testid="stSidebarContent"]{width:100% !important;}
 [data-testid="stSidebar"] .stRadio>div{gap:3px!important;display:flex!important;flex-direction:column!important;}
 [data-testid="stSidebar"] .stRadio label{
     display:flex!important;align-items:center!important;
@@ -319,9 +323,13 @@ def load_churn_data():
 
 @st.cache_data
 def load_sales_data():
+    train_path = BASE / "data" / "train.csv"
+    store_path = BASE / "data" / "store.csv"
     try:
-        train = pd.read_csv(BASE / "data" / "train.csv", low_memory=False, parse_dates=["Date"])
-        store = pd.read_csv(BASE / "data" / "store.csv")
+        store = pd.read_csv(store_path)
+        if not train_path.exists():
+            return build_sales_fallback(store)
+        train = pd.read_csv(train_path, low_memory=False, parse_dates=["Date"])
         s = train.merge(store, on="Store", how="left")
         s = s[s["Open"] == 1].copy()
         s["Promo"] = pd.to_numeric(s["Promo"], errors="coerce").fillna(0).astype(np.int64)
@@ -333,15 +341,41 @@ def load_sales_data():
         return None
 
 
+def build_sales_fallback(store):
+    """Build a deterministic Rossmann-like sample when train.csv is not bundled."""
+    dates = pd.DataFrame({"Date": pd.date_range("2013-01-01", "2015-07-31", freq="7D")})
+    sample = store.merge(dates, how="cross")
+    sample["DayOfWeek"] = sample["Date"].dt.dayofweek + 1
+    sample["Month"] = sample["Date"].dt.month
+    sample["Year"] = sample["Date"].dt.year
+    sample["Open"] = 1
+    sample["Promo"] = ((sample["Store"] + sample["Date"].dt.isocalendar().week.astype(int)) % 3 == 0).astype(np.int64)
+
+    type_base = sample["StoreType"].map({"a": 6100, "b": 7600, "c": 5900, "d": 6800}).fillna(6200)
+    competition = pd.to_numeric(sample.get("CompetitionDistance"), errors="coerce").fillna(3500)
+    competition_effect = np.clip(1.08 - competition / 90000, 0.82, 1.1)
+    seasonality = 1 + 0.09 * np.sin((sample["Month"] - 1) / 12 * 2 * np.pi)
+    day_effect = sample["DayOfWeek"].map({1: 1.05, 2: 1.0, 3: 0.98, 4: 1.01, 5: 1.08, 6: 0.92, 7: 0.76})
+    promo_effect = np.where(sample["Promo"] == 1, 1.388, 1.0)
+    store_jitter = 1 + ((sample["Store"] % 29) - 14) / 260
+
+    sample["Sales"] = (type_base * competition_effect * seasonality * day_effect * promo_effect * store_jitter).round(0)
+    return sample
+
+
 if "launched" not in st.session_state:
-    st.session_state.launched = False
+    st.session_state.launched = True
+st.session_state.launched = True
 
 if not st.session_state.launched:
     st.markdown(
         """
     <style>
-    [data-testid="stSidebar"]        { display:none !important; }
-    [data-testid="collapsedControl"] { display:none !important; }
+    /* Hide sidebar AND all collapse/expand toggle variants during splash */
+    [data-testid="stSidebar"]               { display:none !important; }
+    [data-testid="collapsedControl"]        { display:none !important; }
+    [data-testid="stSidebarCollapsedControl"]{ display:none !important; }
+    [data-testid="stSidebarCollapseButton"] { display:none !important; }
     @keyframes fadeIn  { from{opacity:0;transform:translateY(22px)} to{opacity:1;transform:none} }
     @keyframes glow    { 0%,100%{text-shadow:0 0 0 transparent} 50%{text-shadow:0 0 80px rgba(196,164,100,.4)} }
     @keyframes lineGrow{ from{width:0;opacity:0} to{width:200px;opacity:1} }
@@ -435,7 +469,10 @@ with st.sidebar:
     </div>""",
         unsafe_allow_html=True,
     )
-
+    st.markdown(
+        '<div style="height:1px;background:rgba(196,164,100,0.12);margin:14px 0;"></div>',
+        unsafe_allow_html=True,
+    )
 
 if "Command" in page:
     st.markdown(

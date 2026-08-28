@@ -4,7 +4,7 @@ DecisionOS v2 — Analysis Agent (Groq version)
 Role     : Analyse structured data and identify key business insights
 Input    : Business question + structured data from Data Agent
 Output   : Structured JSON with findings, trends, and anomalies
-API      : Groq (free tier) — llama-3.3-70b-versatile
+API      : Groq — openai/gpt-oss-120b
 """
 
 import json
@@ -61,7 +61,7 @@ Data to analyse:
 Analyse this data and return your findings as JSON only.
 """
         response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             max_tokens=1000,
             temperature=0.3,
             messages=[
@@ -70,7 +70,10 @@ Analyse this data and return your findings as JSON only.
             ]
         )
         raw = response.choices[0].message.content.strip()
+        print(f"  [Analysis Agent] Raw response: {raw[:200]}...")  # Debug: show first 200 chars
         raw = raw.replace("```json", "").replace("```", "").strip()
+        if not raw:
+            raise ValueError("Empty response from API")
         result = json.loads(raw)
         print(f"  [Analysis Agent] Done — trend: {result.get('trend','unknown')}, "
               f"urgency: {result.get('urgency','unknown')}")

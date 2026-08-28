@@ -8,3 +8,12 @@ font = "sans serif"
 
 [server]
 headless = true
+enableWebsocketCompression = false
+enableCORS = false
+enableXsrfProtection = false
+maxUploadSize = 200
+# Increase timeouts to prevent wsarecv TCP abort on Windows
+fileWatcherType = "none"
+
+[browser]
+gatherUsageStats = false

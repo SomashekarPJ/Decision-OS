@@ -4,7 +4,7 @@ DecisionOS v2 — Risk Agent (Groq version)
 Role     : Evaluate downside risks and failure scenarios
 Input    : Business question + data + analysis findings
 Output   : Structured JSON with risk assessment and severity scores
-API      : Groq (free tier) — llama-3.3-70b-versatile
+API      : Groq — openai/gpt-oss-120b
 """
 
 import json
@@ -68,7 +68,7 @@ Analysis findings:
 Evaluate the risks and return as JSON only.
 """
         response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             max_tokens=1000,
             temperature=0.3,
             messages=[
@@ -77,7 +77,10 @@ Evaluate the risks and return as JSON only.
             ]
         )
         raw = response.choices[0].message.content.strip()
+        print(f"  [Risk Agent] Raw response: {raw[:200]}...")  # Debug: show first 200 chars
         raw = raw.replace("```json", "").replace("```", "").strip()
+        if not raw:
+            raise ValueError("Empty response from API")
         result = json.loads(raw)
         print(f"  [Risk Agent] Done — overall risk: {result.get('overall_risk_level','unknown')}, "
               f"score: {result.get('risk_score','unknown')}")

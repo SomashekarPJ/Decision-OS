@@ -4,7 +4,7 @@ DecisionOS v2 — Recommendation Agent (Groq version)
 Role     : Synthesise all inputs and produce a structured business recommendation
 Input    : Question + data + analysis + risk assessment
 Output   : Final decision with confidence score and reasoning chain
-API      : Groq (free tier) — llama-3.3-70b-versatile
+API      : Groq — openai/gpt-oss-120b
 """
 
 import json
@@ -87,7 +87,7 @@ RISK:
 Give your final business recommendation as JSON only.
 """
         response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             max_tokens=1000,
             temperature=0.3,
             messages=[
@@ -96,7 +96,10 @@ Give your final business recommendation as JSON only.
             ]
         )
         raw = response.choices[0].message.content.strip()
+        print(f"  [Recommendation Agent] Raw response: {raw[:200]}...")  # Debug: show first 200 chars
         raw = raw.replace("```json", "").replace("```", "").strip()
+        if not raw:
+            raise ValueError("Empty response from API")
         result = json.loads(raw)
         print(f"  [Recommendation Agent] Done — decision: {result.get('decision','unknown').upper()}, "
               f"confidence: {result.get('confidence',0)*100:.0f}%")

@@ -9,6 +9,7 @@ __pycache__/
 *.pyo
 venv/
 .venv/
+.codex_verify_venv/
 *.egg-info/
 
 # Data files (too large for GitHub)

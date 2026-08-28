@@ -4,7 +4,7 @@ DecisionOS v2 — Data Agent (Groq version)
 Role     : Retrieve and structure business data relevant to the question.
 Input    : A business question (string)
 Output   : Structured JSON with metrics, data quality, and warnings
-API      : Groq (free tier) — llama-3.3-70b-versatile
+API      : Groq — openai/gpt-oss-120b
 """
 
 import json
@@ -57,7 +57,7 @@ def run_data_agent(question: str, client: Groq) -> dict:
     print("  [Data Agent] Fetching business data...")
     try:
         response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             max_tokens=1000,
             temperature=0.3,
             messages=[
@@ -66,7 +66,10 @@ def run_data_agent(question: str, client: Groq) -> dict:
             ]
         )
         raw = response.choices[0].message.content.strip()
+        print(f"  [Data Agent] Raw response: {raw[:200]}...")  # Debug: show first 200 chars
         raw = raw.replace("```json", "").replace("```", "").strip()
+        if not raw:
+            raise ValueError("Empty response from API")
         data = json.loads(raw)
         print(f"  [Data Agent] Done — quality: {data.get('data_quality','unknown')}, "
               f"warnings: {len(data.get('warnings',[]))}")
